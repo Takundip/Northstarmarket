@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A simple independent online shop.">
+  <title>{% if page == 'shop' %}Shop{% elif page == 'about' %}About{% elif page == 'cart' %}Your cart{% elif page == 'admin_login' %}Admin sign in{% elif page == 'admin_products' %}Manage products{% elif page == 'product_form' %}{{ 'Edit' if product else 'Add' }} product{% else %}Order recorded{% endif %} · Northstar Market</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f3ecef;
+      --muted: #c0b1b7;
+      --paper: #211c1e;
+      --line: #54414a;
+      --accent: #ad4d66;
+      --accent-deep: #752941;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea { font: inherit; }
+    .topbar { position: sticky; top: 0; z-index: 30; height: 76px; padding: 0 7vw; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); background: rgba(33,28,30,.96); }
+    .brand { font-size: 15px; font-weight: 700; letter-spacing: .16em; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 30px; font-size: 13px; }
+    nav a:hover, .text-link:hover { color: var(--accent); }
+    .cart-link { position: relative; display: grid; width: 30px; height: 30px; place-items: center; }
+    .cart-link svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+    .cart-link:hover { color: var(--accent); }
+    .cart-count { position: absolute; top: -3px; right: -5px; display: grid; min-width: 17px; height: 17px; padding: 0 4px; place-items: center; border-radius: 999px; background: var(--accent); color: white; font-size: 10px; font-weight: 700; }
+    .admin-link { position: relative; }
+    .admin-count { position: absolute; top: -8px; right: -15px; display: grid; min-width: 18px; height: 18px; padding: 0 4px; place-items: center; border-radius: 999px; background: #c33f58; color: white; font-size: 10px; font-weight: 700; }
+    .page { min-height: calc(100vh - 154px); }
+    .page-about { min-height: 0; }
+    .hero { min-height: 430px; padding: 100px 9vw 80px; background: linear-gradient(90deg, rgba(24,18,21,.93) 0%, rgba(36,25,31,.78) 55%, rgba(36,25,31,.5) 100%), url("{{ url_for('static', filename='hero-background.jpg') }}") center 48% / cover no-repeat; }
+    .hero h1, h1, h2 { font-family: Georgia, serif; font-weight: 500; }
+    .hero h1 { margin: 12px 0; font-size: clamp(48px, 7vw, 82px); line-height: .99; }
+    .hero h1 em { color: var(--accent); }
+    .hero > p:not(.eyebrow) { color: #d0c4c9; margin: 22px 0 28px; }
+    .eyebrow { color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: .19em; }
+    .section { max-width: 1240px; margin: auto; padding: 76px 5vw; }
+    .section h1, .section h2 { margin: 5px 0 28px; font-size: clamp(36px, 4vw, 50px); }
+    .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 28px; }
+    .section-heading h2, .section-heading h1 { margin-bottom: 0; }
+    .text-link { font-weight: 600; font-size: 13px; }
+    .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .product-card { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #2a2427; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+    .product-card:hover { transform: translateY(-4px); border-color: #805264; box-shadow: 0 12px 28px rgba(0, 0, 0, .28); }
+    .media-frame { height: 330px; overflow: hidden; border-radius: 8px; background: #363034; }
+    .product-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 160px; gap: 4px; max-height: 330px; overflow: auto; }
+    .product-gallery.single { grid-template-columns: 1fr; grid-auto-rows: 330px; }
+    .product-gallery img, .product-gallery video { width: 100%; height: 100%; object-fit: cover; }
+    .existing-gallery { display: grid; gap: 8px; margin-top: 6px; }
+    .existing-gallery > div { display: flex; flex-wrap: wrap; gap: 8px; }
+    .existing-gallery img, .existing-gallery video { width: 84px; height: 84px; object-fit: cover; background: #363034; }
+    .media-placeholder { color: #a7969e; font-family: Georgia, serif; font-size: 27px; letter-spacing: .08em; }
+    .product-info { padding: 17px 2px 6px; }
+    .product-info > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .product-info h3, .cart-product h3, .admin-row h3 { margin: 0; font-size: 15px; font-weight: 600; }
+    .product-info p { min-height: 40px; margin: 9px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .price { font-size: 14px; font-weight: 600; white-space: nowrap; }
+    .button { border: 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .button-dark { color: white; background: var(--accent-deep); }
+    .button-dark:hover { transform: translateY(-2px); background: var(--accent); box-shadow: 0 6px 16px rgba(79, 25, 41, .18); }
+    .button-light { color: var(--ink); border: 1px solid #6b515c; background: #382c32; }
+    .button-light:hover { transform: translateY(-1px); border-color: var(--accent); background: #443039; }
+    .narrow { max-width: 850px; }
+    .narrow > h1 { margin-bottom: 30px; }
+    .cart-list, .admin-list { border-top: 1px solid var(--line); }
+    .cart-row, .admin-row { display: flex; gap: 20px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .cart-thumb { width: 76px; height: 82px; object-fit: cover; background: #363034; }
+    .cart-thumb.placeholder { flex: 0 0 76px; }
+    .cart-product { display: grid; gap: 8px; flex: 1; }
+    .cart-product span, .muted { color: var(--muted); font-size: 13px; }
+    .quantity-form { display: flex; align-items: center; gap: 10px; }
+    .quantity-form label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    .quantity-form input { width: 56px; padding: 8px 5px; border: 1px solid var(--line); background: transparent; }
+    .text-button { padding: 5px; border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 12px; text-decoration: underline; }
+    .text-button:hover, .danger { color: #ae4230; }
+    .cart-total { display: flex; justify-content: space-between; padding: 24px 0 8px; font-size: 15px; }
+    .small { font-size: 12px; }
+    .billing-section { margin-top: 54px; }
+    .billing-section h2 { margin: 4px 0 20px; font-size: 34px; }
+    .billing-form { max-width: none; }
+    .billing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+    .billing-grid label { display: grid; gap: 8px; font-size: 12px; font-weight: 600; }
+    .billing-grid input, .billing-grid select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: #292326; color: var(--ink); outline-color: var(--accent); }
+    .payment-methods { margin: 24px 0 0; padding: 16px; border: 1px solid var(--line); }
+    .payment-methods legend { padding: 0 7px; font-size: 13px; font-weight: 600; }
+    .payment-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .payment-option { display: flex; min-height: 44px; align-items: center; gap: 9px; padding: 10px; border: 1px solid var(--line); cursor: pointer; font-size: 12px; }
+    .payment-option:has(input:checked) { border-color: var(--accent); background: #432a34; }
+    .payment-option input { accent-color: var(--accent); }
+    .checkout-summary { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .checkout-summary > div { display: flex; justify-content: space-between; padding: 10px 0; font-size: 13px; }
+    .summary-total { margin-top: 5px; border-top: 1px solid var(--line); font-size: 15px !important; }
+    .info-box { margin: 22px 0; padding: 17px 20px; border-left: 3px solid var(--accent); background: #30292d; font-size: 13px; }
+    .info-box p { margin: 7px 0 0; color: var(--muted); line-height: 1.5; }
+    .form-card { display: grid; gap: 10px; max-width: 560px; margin-top: 24px; }
+    .form-card label { margin-top: 8px; font-size: 12px; font-weight: 600; }
+    .form-card input:not([type=file]), .form-card textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 5px; background: #292326; color: var(--ink); outline-color: var(--accent); }
+    .form-card textarea { resize: vertical; }
+    .form-card input[type=file] { padding: 10px 0; font-size: 12px; }
+    .form-card .button { margin-top: 10px; justify-self: start; }
+    .form-actions, .admin-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .admin-actions form { margin: 0; }
+    .admin-row { gap: 24px; }
+    .admin-row .cart-product { min-width: 100px; }
+    .order-list { display: grid; gap: 16px; }
+    .order-card { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: #2a2427; }
+    .order-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+    .order-heading h3 { margin: 0 0 6px; font-size: 16px; }
+    .order-heading .muted { font-size: 12px; }
+    .order-status { display: inline-flex; margin-left: 8px; padding: 3px 8px; border-radius: 999px; font: 600 10px "Segoe UI", Arial, sans-serif; vertical-align: middle; }
+    .order-status.new { background: #752941; color: white; }
+    .order-status.delivered { background: #294035; color: #d7eee0; }
+    .order-status.existing { background: #443b3f; color: #d0c4c9; }
+    .order-details { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 20px; margin-top: 20px; }
+    .order-details h4 { margin: 0 0 10px; font-size: 13px; }
+    .order-details p, .order-details ul { margin: 0 0 7px; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .order-details ul { padding-left: 18px; }
+    .empty-state { padding: 48px; border-radius: 10px; text-align: center; background: #30292d; }
+    .empty-state h3 { font-family: Georgia, serif; font-weight: 500; font-size: 26px; }
+    .empty-state p { color: var(--muted); }
+    .completion { padding-top: 110px; }
+    .completion h1 { margin-bottom: 14px; }
+    .completion .button { margin-top: 16px; }
+    .notices { max-width: 1240px; margin: 18px auto 0; padding: 0 5vw; }
+    .notice { margin: 0 0 8px; padding: 12px 15px; border-radius: 6px; background: #24352e; font-size: 13px; }
+    .notice.error { background: #40232b; }
+    .notice.info { background: #30292d; }
+    .cart-toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; max-width: calc(100vw - 32px); padding: 13px 20px; border: 1px solid #73505d; border-radius: 8px; background: #302328; color: var(--ink); box-shadow: 0 10px 28px rgba(0, 0, 0, .4); opacity: 0; pointer-events: none; transform: translate(-50%, 10px); transition: opacity .2s ease, transform .2s ease; }
+    .cart-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+    .cart-toast.error { border-color: #a44c5d; background: #40232b; }
+    .cart-toast[hidden] { display: none; }
+    .footer { min-height: 78px; display: flex; align-items: center; justify-content: space-between; padding: 18px 7vw; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .social-links { display: flex; align-items: center; gap: 14px; margin-right: 130px; }
+    .social-links a { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; transition: transform .18s ease, background-color .18s ease; }
+    .social-links a:hover { transform: translateY(-2px); }
+    .social-links a.telegram { color: #35aee2; }
+    .social-links a.tiktok { color: var(--ink); }
+    .social-links svg { width: 23px; height: 23px; }
+    .social-links a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    .about-section { padding: 64px 7vw; background: #292326; scroll-margin-top: 20px; }
+    .about-intro { padding-top: 28px; padding-bottom: 0; }
+    .about-page-story { padding-top: 28px; }
+    .about-inner { max-width: 860px; margin: auto; }
+    .about-section h2 { margin: 0 0 20px; font-size: clamp(32px, 4vw, 44px); }
+    .about-section p { color: #d0c4c9; font-size: 14px; line-height: 1.75; }
+    .about-section p:last-child { margin-top: 22px; color: var(--ink); }
+    .contact-widget { position: fixed; left: 24px; bottom: 24px; z-index: 20; display: grid; justify-items: center; gap: 10px; }
+    .contact-toggle { display: grid; width: 56px; height: 56px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent-deep); color: white; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); cursor: pointer; transition: transform .18s ease, background-color .18s ease; }
+    .contact-toggle:hover { transform: translateY(-2px); background: var(--accent); }
+    .contact-toggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .contact-panel { display: grid; gap: 10px; justify-items: center; }
+    .contact-panel[hidden] { display: none; }
+    .contact-link { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid transparent; border-radius: 50%; color: white; box-shadow: 0 6px 18px rgba(0, 0, 0, .32); transition: transform .18s ease, box-shadow .18s ease; }
+    .contact-link:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+    .contact-link.telegram { background: #229ed9; }
+    .contact-link.tiktok { background: #111; border-color: #3c3539; }
+    .contact-link svg { width: 25px; height: 25px; fill: currentColor; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .contact-toggle:focus-visible, .contact-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    @media (max-width: 760px) {
+      .topbar { height: 64px; padding: 0 5vw; }
+      nav { gap: 15px; }
+      .hero { min-height: 380px; padding: 82px 7vw; }
+      .section { padding: 54px 6vw; }
+      .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .media-frame { height: 250px; }
+      .cart-row, .admin-row { gap: 11px; flex-wrap: wrap; }
+      .cart-row > strong { margin-left: auto; }
+      .order-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .footer { gap: 15px; flex-wrap: wrap; }
+    }
+    @media (max-width: 480px) {
+      .brand { font-size: 12px; }
+      nav { gap: 11px; font-size: 12px; }
+      .product-grid { grid-template-columns: 1fr; }
+      .media-frame { height: min(90vw, 380px); }
+      .section-heading { align-items: start; gap: 12px; flex-wrap: wrap; }
+      .quantity-form { order: 4; }
+      .billing-grid, .payment-options { grid-template-columns: 1fr; }
+      .payment-methods { padding: 12px; }
+      .order-details { grid-template-columns: 1fr; gap: 16px; }
+      .contact-widget { left: 14px; bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">NORTHSTAR <span>MARKET</span></a>
+    <nav>
+      <a href="{{ url_for('index') }}">Shop</a>
+      <a href="{{ url_for('about') }}">About</a>
+      <a class="cart-link" href="{{ url_for('cart') }}" aria-label="Shopping cart, {{ cart_count }} {{ 'item' if cart_count == 1 else 'items' }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 8H6"></path>
+          <circle cx="10" cy="20" r="1.2"></circle>
+          <circle cx="18" cy="20" r="1.2"></circle>
+        </svg>
+        <span class="cart-count" aria-hidden="true">{{ cart_count }}</span>
+      </a>
+      <a class="admin-link" id="admin-link" href="{{ url_for('admin_products') }}" data-new-order-url="{{ url_for('admin_new_order_count') if is_admin else '' }}" aria-label="Admin{% if is_admin and admin_new_order_count %}, {{ admin_new_order_count }} new orders{% endif %}">
+        Admin{% if is_admin and admin_new_order_count %}<span class="admin-count" id="admin-order-count" aria-hidden="true">{{ admin_new_order_count }}</span>{% endif %}
+      </a>
+    </nav>
+  </header>
+  <main class="page {{ 'page-about' if page == 'about' else '' }}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="notices" role="status">
+          {% for category, message in messages %}
+            <p class="notice {{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if page == 'shop' %}
+      <section class="hero">
+        <p class="eyebrow">A LITTLE WONDER, EVERY DAY.</p>
+        <h1>Good things.<br><em>Found here.</em></h1>
+        <p>Discover useful, well-chosen pieces for the way you live.</p>
+        <a class="button button-dark" href="#products">SHOP NOW</a>
+      </section>
+      <section id="products" class="section">
+        <div class="section-heading">
+          <div><p class="eyebrow">CURATED FOR YOU</p><h2>Shop the collection</h2></div>
+          <a class="text-link" href="{{ url_for('cart') }}">View cart →</a>
+        </div>
+        {% if products %}
+          <div class="product-grid">
+            {% for product in products %}
+              <article class="product-card">
+                <div class="media-frame" aria-label="{{ product.name }}">
+                  {% if product.media_gallery %}
+                    <div class="product-gallery {{ 'single' if product.media_gallery|length == 1 else '' }}">
+                      {% for filename in product.media_gallery %}
+                        {% set extension = filename.rsplit('.', 1)[-1].lower() %}
+                        {% if extension in ['mp4', 'webm'] %}
+                          <video src="{{ url_for('static', filename='uploads/' ~ filename) }}" muted controls playsinline preload="metadata"></video>
+                        {% else %}
+                          <img src="{{ url_for('static', filename='uploads/' ~ filename) }}" alt="{{ product.name }}" loading="lazy">
+                        {% endif %}
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <span class="media-placeholder">NORTHSTAR</span>
+                  {% endif %}
+                </div>
+                <div class="product-info" id="product-{{ product.id }}">
+                  <div><h3>{{ product.name }}</h3><span class="price">{{ money(product.price_cents) }}</span></div>
+                  <p>{{ product.description }}</p>
+                  <form class="add-to-cart-form" method="post" action="{{ url_for('add_to_cart', product_id=product.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="button button-light" type="submit">Add to cart</button>
+                  </form>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state"><h3>Your next favorite is on its way.</h3><p>Products will appear here once they are added by the store admin.</p></div>
+        {% endif %}
+      </section>
+    {% elif page == 'about' %}
+      <section class="section narrow about-intro">
+        <p class="eyebrow">ABOUT NORTHSTAR MARKET</p>
+        <h1>Thoughtful choices, honest service.</h1>
+      </section>
+    {% elif page == 'cart' %}
+      <section class="section narrow">
+        <p class="eyebrow">YOUR SELECTION</p>
+        <h1>Your cart</h1>
+        {% if items %}
+          <div class="cart-list">
+            {% for item in items %}
+              <article class="cart-row">
+                {% if item.media_filename %}
+                  {% set extension = item.media_filename.rsplit('.', 1)[-1].lower() %}
+                  {% if extension in ['mp4', 'webm'] %}
+                    <video class="cart-thumb" src="{{ url_for('static', filename='uploads/' ~ item.media_filename) }}" muted playsinline></video>
+                  {% else %}
+                    <img class="cart-thumb" src="{{ url_for('static', filename='uploads/' ~ item.media_filename) }}" alt="">
+                  {% endif %}
+                {% else %}
+                  <div class="cart-thumb placeholder"></div>
+                {% endif %}
+                <div class="cart-product"><h3>{{ item.name }}</h3><span>{{ money(item.price_cents) }} each</span></div>
+                <form class="quantity-form" method="post" action="{{ url_for('update_cart', product_id=item.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <label>Qty <input type="number" name="quantity" min="1" max="99" value="{{ item.quantity }}"></label>
+                  <button class="text-button" type="submit">Update</button>
+                </form>
+                <form method="post" action="{{ url_for('remove_from_cart', product_id=item.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="text-button" type="submit">Remove</button>
+                </form>
+                <strong>{{ money(item.price_cents * item.quantity) }}</strong>
+              </article>
+            {% endfor %}
+          </div>
+          <div class="cart-total"><span>Subtotal</span><strong>{{ money(total) }}</strong></div>
+          <section class="billing-section">
+            <p class="eyebrow">DELIVERY DETAILS</p>
+            <h2>Billing information</h2>
+            <form method="post" action="{{ url_for('checkout') }}" class="form-card billing-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="billing-grid">
+                <label>First name
+                  <input name="first_name" maxlength="100" autocomplete="given-name" required value="{{ request.form.get('first_name', '') }}">
+                </label>
+                <label>Last name
+                  <input name="last_name" maxlength="100" autocomplete="family-name" required value="{{ request.form.get('last_name', '') }}">
+                </label>
+                <label>Country
+                  <select id="country" name="country" autocomplete="country" required>
+                    <option value="">Choose a country</option>
+                    {% for code, name in countries %}
+                      <option value="{{ code }}" {% if request.form.get('country', 'US') == code %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label>Street address
+                  <input name="street_address" maxlength="250" autocomplete="street-address" required value="{{ request.form.get('street_address', '') }}">
+                </label>
+                <label>State (required for U.S. addresses)
+                  <select id="state" name="state" autocomplete="address-level1">
+                    <option value="">Choose a state</option>
+                    {% for code, name in us_states %}
+                      <option value="{{ code }}" {% if request.form.get('state', '') == code %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label>ZIP / postal code
+                  <input name="zip_code" maxlength="20" autocomplete="postal-code" required value="{{ request.form.get('zip_code', '') }}">
+                </label>
+                <label>Phone
+                  <input name="phone" type="tel" maxlength="40" autocomplete="tel" required value="{{ request.form.get('phone', '') }}">
+                </label>
+                <label>Email address
+                  <input name="email" type="email" maxlength="254" autocomplete="email" required value="{{ request.form.get('email', '') }}">
+                </label>
+              </div>
+              <fieldset class="payment-methods">
+                <legend>Payment method</legend>
+                <div class="payment-options">
+                  {% for method in payment_methods %}
+                    <label class="payment-option">
+                      <input type="radio" name="payment_method" value="{{ method }}" required {% if request.form.get('payment_method') == method %}checked{% endif %}>
+                      <span>{{ method }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+              </fieldset>
+              <p class="muted small">Your billing details and payment preference will be stored with this order and shown in the admin panel for fulfillment. No payment is processed online.</p>
+              <button class="button button-dark" type="submit">Checkout</button>
+            </form>
+          </section>
+          <script>
+            const countrySelect = document.getElementById("country");
+            const stateSelect = document.getElementById("state");
+            const updateStateRequirement = () => {
+              stateSelect.required = countrySelect.value === "US";
+              if (!stateSelect.required) stateSelect.value = "";
+            };
+            countrySelect.addEventListener("change", updateStateRequirement);
+            updateStateRequirement();
+          </script>
+        {% else %}
+          <div class="empty-state"><p>Your cart is waiting for something good.</p><a class="text-link" href="{{ url_for('index') }}">Continue shopping →</a></div>
+        {% endif %}
+      </section>
+    {% elif page == 'admin_products' %}
+      <section class="section">
+        <div class="section-heading">
+          <div><p class="eyebrow">FULFILLMENT</p><h2>Customer orders</h2></div>
+        </div>
+        {% if orders %}
+          <div class="order-list">
+            {% for order in orders %}
+              <article class="order-card">
+                <div class="order-heading">
+                  <div>
+                    <h3>Order {{ order.order_id }} <span class="order-status {{ order.status }}">{{ 'New' if order.status == 'new' else 'Delivered' if order.status == 'delivered' else 'Existing' }}</span></h3>
+                    <span class="muted">{{ order.created_at }}</span>
+                  </div>
+                  <strong>{{ money(order.total_cents) }}</strong>
+                </div>
+                {% if order.status == 'new' %}
+                  <form method="post" action="{{ url_for('mark_order_delivered', order_id=order.order_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="button button-light" type="submit">Mark delivered</button>
+                  </form>
+                {% endif %}
+                <div class="order-details">
+                  <div>
+                    <h4>Items</h4>
+                    <ul>
+                      {% for item in order.line_items %}
+                        <li>{{ item.name }} × {{ item.quantity }} — {{ money(item.unit_price_cents * item.quantity) }}</li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4>Billing and delivery</h4>
+                    {% if order.email %}
+                      <p>{{ order.first_name }} {{ order.last_name }}</p>
+                      <p>{{ order.street_address }}</p>
+                      <p>{{ order.state }} {{ order.zip_code }}</p>
+                      <p>{{ order.country_name }}</p>
+                      <p>{{ order.phone }}</p>
+                      <p>{{ order.email }}</p>
+                    {% else %}
+                      <p>Billing details were not captured for this older order.</p>
+                    {% endif %}
+                  </div>
+                  <div>
+                    <h4>Payment preference</h4>
+                    <p>{{ order.payment_method or 'Not recorded' }}</p>
+                    <p class="small">No online payment was processed.</p>
+                  </div>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state"><p>No orders yet.</p></div>
+        {% endif %}
+      </section>
+      <section class="section">
+        <div class="section-heading">
+          <div><p class="eyebrow">STORE MANAGEMENT</p><h1>Products</h1></div>
+          <div class="admin-actions">
+            <a class="button button-light" href="{{ url_for('index') }}">View live shop</a>
+            <a class="button button-dark" href="{{ url_for('create_product') }}">Add product</a>
+            <form method="post" action="{{ url_for('admin_logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="button button-light" type="submit">Sign out</button>
+            </form>
+          </div>
+        </div>
+        {% if products %}
+          <div class="admin-list">
+            {% for product in products %}
+              <article class="admin-row">
+                {% if product.media_filename %}
+                  {% set extension = product.media_filename.rsplit('.', 1)[-1].lower() %}
+                  {% if extension in ['mp4', 'webm'] %}
+                    <video class="cart-thumb" src="{{ url_for('static', filename='uploads/' ~ product.media_filename) }}" muted playsinline></video>
+                  {% else %}
+                    <img class="cart-thumb" src="{{ url_for('static', filename='uploads/' ~ product.media_filename) }}" alt="">
+                  {% endif %}
+                {% else %}
+                  <div class="cart-thumb placeholder"></div>
+                {% endif %}
+                <div class="cart-product"><h3>{{ product.name }}</h3><span>{{ money(product.price_cents) }}</span></div>
+                <a class="text-link" href="{{ url_for('edit_product', product_id=product.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('delete_product', product_id=product.id) }}" onsubmit="return confirm('Delete this product?')">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="text-button danger" type="submit">Delete</button>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state"><p>No products yet. Add your first product to populate the shop.</p></div>
+        {% endif %}
+      </section>
+    {% elif page == 'admin_login' %}
+      <section class="section narrow">
+        <p class="eyebrow">STORE MANAGEMENT</p>
+        <h1>Admin sign in</h1>
+        <form method="post" class="form-card">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="username">Admin username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required>
+          <label for="password">Admin password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="button button-dark" type="submit">Sign in</button>
+        </form>
+      </section>
+    {% elif page == 'product_form' %}
+      <section class="section narrow">
+        <p class="eyebrow">STORE MANAGEMENT</p>
+        <h1>{{ 'Edit product' if product else 'Add a product' }}</h1>
+        <form method="post" enctype="multipart/form-data" class="form-card">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="name">Name</label>
+          <input id="name" name="name" maxlength="120" required value="{{ request.form.get('name', product.name if product else '') }}">
+          <label for="price">Price (USD)</label>
+          <input id="price" name="price" type="number" min="0.01" max="100000000" step="0.01" required value="{{ request.form.get('price', ('%.2f'|format(product.price_cents / 100)) if product else '') }}">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="5" maxlength="5000" required>{{ request.form.get('description', product.description if product else '') }}</textarea>
+          <label for="media">Product photos or videos (up to 8)</label>
+          <input id="media" name="media" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm" multiple>
+          <span class="muted small">Select up to 8 JPG, PNG, WEBP, GIF, MP4, or WEBM files (16 MB total). Leave blank to keep current media; selecting files replaces it.</span>
+          {% if existing_media %}
+            <div class="existing-gallery">
+              <span class="muted small">Current product media</span>
+              <div>
+                {% for filename in existing_media %}
+                  {% set extension = filename.rsplit('.', 1)[-1].lower() %}
+                  {% if extension in ['mp4', 'webm'] %}
+                    <video src="{{ url_for('static', filename='uploads/' ~ filename) }}" muted playsinline></video>
+                  {% else %}
+                    <img src="{{ url_for('static', filename='uploads/' ~ filename) }}" alt="Current product media">
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          <div class="form-actions">
+            <button class="button button-dark" type="submit">Save product</button>
+            <a class="text-link" href="{{ url_for('admin_products') }}">Cancel</a>
+          </div>
+        </form>
+      </section>
+    {% elif page == 'order_complete' %}
+      <section class="section narrow completion">
+        <p class="eyebrow">THANK YOU</p>
+        <h1>Your order is recorded.</h1>
+        <p>Reference: <strong>{{ order_id }}</strong></p>
+        {% if email_status == 'sent' %}
+          <p class="muted">Check your email for your invoice.</p>
+        {% elif email_status == 'not_configured' %}
+          <p class="muted">Your order is recorded, but invoice email is not configured.</p>
+        {% else %}
+          <p class="muted">Your order is recorded, but the invoice email could not be sent. Please contact the store.</p>
+        {% endif %}
+        <a class="button button-dark" href="{{ url_for('index') }}">Back to the shop</a>
+      </section>
+    {% endif %}
+  </main>
+  {% if page in ['shop', 'about'] %}
+    <section class="about-section {{ 'about-page-story' if page == 'about' else '' }}" id="about">
+      <div class="about-inner">
+        <h2>Our Story</h2>
+        <p>At NORTHSTAR MARKET, we believe choosing cannabis products should feel clear, informed and personal. We created this shop for adults looking for a straightforward way to explore a curated selection of flower and concentrates, including products from names such as Muha Meds and Mad Labs where legally available.</p>
+        <p>We aim to make every visit easy: clear product information, helpful service and a respectful, judgment-free experience. We’re committed to offering only products we’re legally permitted to sell and to being transparent about sourcing, testing and product details.</p>
+        <p>Whether you’re browsing or already know what you’re looking for, we want you to find the information you need and make choices that suit you. <strong>Good service starts with honesty.</strong></p>
+      </div>
+    </section>
+  {% endif %}
+  <footer class="footer">
+    <span>Northstar began with one idea: everyday discoveries should feel special.</span>
+    <div class="social-links">
+      {% if telegram_url %}
+        <a class="telegram" href="{{ telegram_url }}" target="_blank" rel="noopener noreferrer" aria-label="Telegram" title="Telegram">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 3.2 18.5 20c-.25 1.24-.93 1.55-1.88 1l-5.2-3.83-2.5 2.4c-.28.28-.52.52-1.07.52l.38-5.3 9.64-8.7c.42-.38-.09-.59-.65-.22L5.3 11.36.17 9.76c-1.12-.35-1.14-1.12.24-1.67L20.47.43c.94-.35 1.76.23 1.33 2.77Z"/></svg>
+        </a>
+      {% endif %}
+      {% if tiktok_url %}
+        <a class="tiktok" href="{{ tiktok_url }}" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#25f4ee" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z" transform="translate(-1 1)"/>
+            <path fill="#fe2c55" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z" transform="translate(0 .5)"/>
+            <path fill="#fff" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z"/>
+          </svg>
+        </a>
+      {% endif %}
+    </div>
+  </footer>
+  <div class="cart-toast" id="cart-toast" role="status" aria-live="polite" hidden></div>
+  <div class="contact-widget">
+    <section class="contact-panel" id="contact-panel" aria-label="Contact links" hidden>
+      <a class="contact-link telegram" href="{{ telegram_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open Telegram chat" title="Telegram">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.8 3.2 18.5 20c-.25 1.24-.93 1.55-1.88 1l-5.2-3.83-2.5 2.4c-.28.28-.52.52-1.07.52l.38-5.3 9.64-8.7c.42-.38-.09-.59-.65-.22L5.3 11.36.17 9.76c-1.12-.35-1.14-1.12.24-1.67L20.47.43c.94-.35 1.76.23 1.33 2.77Z"/></svg>
+      </a>
+      <a class="contact-link tiktok" href="{{ tiktok_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open TikTok profile" title="TikTok">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#25f4ee" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z" transform="translate(-1 1)"/>
+          <path fill="#fe2c55" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z" transform="translate(0 .5)"/>
+          <path fill="#fff" d="M15 2h3.2c.2 2.2 1.4 3.6 3.8 3.8v3.3a9 9 0 0 1-3.8-1.2v7a6.1 6.1 0 1 1-6.1-6.1c.4 0 .8 0 1.2.1v3.5a2.8 2.8 0 1 0 1.7 2.5V2Z"/>
+        </svg>
+      </a>
+    </section>
+    <button class="contact-toggle" id="contact-toggle" type="button" aria-label="Open contact options" aria-controls="contact-panel" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z"></path>
+        <path d="M8.5 11.5h7"></path>
+      </svg>
+      <span class="sr-only">Open contact options</span>
+    </button>
+  </div>
+  <script>
+    const cartToast = document.getElementById("cart-toast");
+    const cartCountBadge = document.querySelector(".cart-count");
+    const cartLink = document.querySelector(".cart-link");
+    let cartToastTimer;
+    let cartToastHideTimer;
+    const showCartToast = (message, isError = false) => {
+      window.clearTimeout(cartToastTimer);
+      window.clearTimeout(cartToastHideTimer);
+      cartToast.textContent = message;
+      cartToast.classList.toggle("error", isError);
+      cartToast.setAttribute("role", isError ? "alert" : "status");
+      cartToast.hidden = false;
+      cartToast.classList.remove("visible");
+      window.requestAnimationFrame(() => cartToast.classList.add("visible"));
+      cartToastTimer = window.setTimeout(() => {
+        cartToast.classList.remove("visible");
+        cartToastHideTimer = window.setTimeout(() => {
+          cartToast.hidden = true;
+        }, 220);
+      }, isError ? 4000 : 2600);
+    };
+    document.querySelectorAll(".add-to-cart-form").forEach((form) => {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: {
+              "Accept": "application/json",
+              "X-Requested-With": "XMLHttpRequest",
+            },
+            credentials: "same-origin",
+          });
+          if (!response.ok) {
+            throw new Error(`Add-to-cart request failed with status ${response.status}.`);
+          }
+          const result = await response.json();
+          if (!Number.isInteger(result.cart_count) || result.cart_count < 0 || typeof result.message !== "string") {
+            throw new Error("The add-to-cart response was invalid.");
+          }
+          cartCountBadge.textContent = String(result.cart_count);
+          cartLink.setAttribute(
+            "aria-label",
+            `Shopping cart, ${result.cart_count} ${result.cart_count === 1 ? "item" : "items"}`
+          );
+          showCartToast(result.message);
+        } catch (error) {
+          console.error("Could not add the product to the cart.", error);
+          showCartToast("Could not add to your cart. Please try again.", true);
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+    });
+
+    const contactToggle = document.getElementById("contact-toggle");
+    const contactPanel = document.getElementById("contact-panel");
+    const contactToggleLabel = contactToggle.querySelector(".sr-only");
+    const setContactPanelOpen = (open) => {
+      contactPanel.hidden = !open;
+      contactToggle.setAttribute("aria-expanded", String(open));
+      const label = open ? "Close contact options" : "Open contact options";
+      contactToggle.setAttribute("aria-label", label);
+      contactToggleLabel.textContent = label;
+    };
+    contactToggle.addEventListener("click", () => {
+      setContactPanelOpen(contactToggle.getAttribute("aria-expanded") !== "true");
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setContactPanelOpen(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".contact-widget")) setContactPanelOpen(false);
+    });
+
+    const adminLink = document.getElementById("admin-link");
+    const adminOrderCountUrl = adminLink && adminLink.getAttribute("data-new-order-url");
+    if (adminOrderCountUrl) {
+      const refreshAdminOrderCount = async () => {
+        const response = await fetch(adminOrderCountUrl, { headers: { "Accept": "application/json" }, cache: "no-store" });
+        if (!response.ok) throw new Error(`Order notification request failed with status ${response.status}.`);
+        const result = await response.json();
+        if (!Number.isInteger(result.new_order_count) || result.new_order_count < 0) {
+          throw new Error("The order notification response was invalid.");
+        }
+        let badge = document.getElementById("admin-order-count");
+        if (result.new_order_count > 0) {
+          if (!badge) {
+            badge = document.createElement("span");
+            badge.className = "admin-count";
+            badge.id = "admin-order-count";
+            badge.setAttribute("aria-hidden", "true");
+            adminLink.appendChild(badge);
+          }
+          badge.textContent = String(result.new_order_count);
+          adminLink.setAttribute("aria-label", `Admin, ${result.new_order_count} new orders`);
+        } else {
+          if (badge) badge.remove();
+          adminLink.setAttribute("aria-label", "Admin");
+        }
+      };
+      refreshAdminOrderCount().catch((error) => console.error("Could not check for new orders.", error));
+      window.setInterval(() => {
+        refreshAdminOrderCount().catch((error) => console.error("Could not check for new orders.", error));
+      }, 30000);
+    }
+  </script>
+  <script type="text/javascript">
+    var _smartsupp = _smartsupp || {};
+    _smartsupp.key = "1c3498b4dd5151708f69078c0414e34b94d74e9e";
+    window.smartsupp || (function (d) {
+      var s, c, o = smartsupp = function () { o._.push(arguments); };
+      o._ = [];
+      s = d.getElementsByTagName("script")[0];
+      c = d.createElement("script");
+      c.type = "text/javascript";
+      c.charset = "utf-8";
+      c.async = true;
+      c.src = "https://www.smartsuppchat.com/loader.js?";
+      s.parentNode.insertBefore(c, s);
+    })(document);
+  </script>
+  <noscript>Powered by <a href="https://www.smartsupp.com" target="_blank" rel="noopener noreferrer">Smartsupp</a></noscript>
+</body>
+</html>
